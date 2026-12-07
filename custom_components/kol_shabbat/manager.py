@@ -38,7 +38,7 @@ from .const import (
     TTS_LANGUAGE,
     VOLUME_EACH,
 )
-from .helpers import build_settings, gemini_tts_entity
+from .helpers import WEEKDAYS_EN, WEEKDAYS_HE, build_settings, gemini_tts_entity
 from .player import play_on_speakers, send_to_phones
 
 _LOGGER = logging.getLogger(__name__)
@@ -207,7 +207,7 @@ class KolShabbatManager:
             cache=True,
         )
 
-    async def async_prepare(self, retry: bool = False) -> bool:
+    async def async_prepare(self, retry: bool = False, at_play: bool = False) -> bool:
         """Create the audio once and keep it in the Home Assistant TTS cache."""
         if self.plan is None:
             return False
@@ -221,7 +221,7 @@ class KolShabbatManager:
         if media_id is None:
             self.audio_status = "missing_voice"
             self.audio_error = "Google Gemini text-to-speech is not set up"
-            self._problem(self.audio_error)
+            self._problem(self.audio_error, at_play)
             self._notify()
             return False
         try:
@@ -235,7 +235,7 @@ class KolShabbatManager:
             if retry and dt_util.now() < self.plan.announce_at - dt.timedelta(minutes=RETRY_MINUTES / 4):
                 self._timers.append(async_call_later(self.hass, RETRY_MINUTES * 60, self._timer_prepare))
             else:
-                self._problem(self.audio_error)
+                self._problem(self.audio_error, at_play)
             self._notify()
             return False
         self._audio_seconds = await self.hass.async_add_executor_job(_audio_seconds, extension, data)
@@ -246,29 +246,34 @@ class KolShabbatManager:
         self._notify()
         return True
 
-    def _problem(self, reason: str) -> None:
+    def _problem(self, reason: str, at_play: bool = False) -> None:
         he = (self.hass.config.language or "").startswith("he")
-        when = self.plan.announce_at.strftime("%H:%M") if self.plan else ""
+        when = ""
+        if self.plan:
+            local = dt_util.as_local(self.plan.announce_at)
+            when = f"{(WEEKDAYS_HE if he else WEEKDAYS_EN)[local.weekday()]} {local:%H:%M}"
+        phones = at_play and bool(self.options.get(CONF_PHONES))
         if self.audio_status == "quota":
-            msg = (
-                "הקול לא נוצר: המכסה היומית החינמית של גוגל ג׳מיני נגמרה. היא מתחדשת בכל יום בסביבות 10:00 בבוקר. "
-                f"הטלפונים קיבלו את הטקסט. ההכרזה של יום שישי ({when}) תנסה שוב בעצמה."
-                if he else
-                "The voice could not be created: the free daily Google Gemini quota is used up. It renews every day "
-                f"(around 10:00 Israel time). Phones got the text. Friday's announcement ({when}) will try again by itself."
-            )
+            if he:
+                msg = ("הקול של השבוע עוד לא נוצר: המכסה היומית החינמית של גוגל ג׳מיני נגמרה. "
+                       "היא מתחדשת בכל יום בסביבות 10:00 בבוקר. "
+                       f"ננסה שוב לבד לפני ההכרזה ({when}). לא צריך לעשות כלום.")
+            else:
+                msg = ("This week's voice was not created yet: the free daily Google Gemini quota is used up. "
+                       "It renews every day around midnight Pacific time (10:00 in Israel). "
+                       f"Kol Shabbat will try again by itself before the announcement ({when}). Nothing to do.")
         elif self.audio_status == "missing_voice":
             msg = (
-                "הקול לא נוצר: האינטגרציה של גוגל ג׳מיני לא נמצאה. התקינו אותה מחדש בהגדרות ← מכשירים ושירותים."
+                "הקול לא נוצר: האינטגרציה של גוגל ג׳מיני לא נמצאה. הוסיפו אותה בהגדרות ← מכשירים ושירותים."
                 if he else
-                "The voice could not be created: the Google Gemini integration was not found. Add it again in Settings → Devices & services."
+                "The voice could not be created: the Google Gemini integration was not found. "
+                "Add it in Settings → Devices & services."
             )
         else:
-            msg = (
-                f"הקול לא נוצר. הסיבה מגוגל: {reason}"
-                if he else f"The voice could not be created. Google said: {reason}"
-            )
-        persistent_notification.async_create(self.hass, msg, "Kol Shabbat", NOTIFICATION_ID)
+            msg = f"הקול לא נוצר. הסיבה מגוגל: {reason}" if he else f"The voice could not be created. Google said: {reason}"
+        if phones:
+            msg += " הטלפונים קיבלו את הטקסט." if he else " Phones got the text."
+        persistent_notification.async_create(self.hass, msg, "קול שבת" if he else "Kol Shabbat", NOTIFICATION_ID)
 
     # ------------------------------------------------------------ announce
 
@@ -297,7 +302,7 @@ class KolShabbatManager:
             if phones:
                 await send_to_phones(self.hass, phones, plan.title, plan.display)
             if speakers:
-                ready = await self.async_prepare()
+                ready = await self.async_prepare(at_play=True)
                 media_id = self.media_source_id() if ready else None
                 if media_id:
                     await play_on_speakers(self.hass, speakers, media_id, self.volumes(), self._audio_seconds)

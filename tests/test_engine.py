@@ -253,3 +253,16 @@ def test_elevation_is_used_not_jerusalem_default():
     assert a.candle_lighting.strftime("%H:%M") == "16:19"
     assert a.havdalah.strftime("%H:%M") == "17:17"
     assert b.candle_lighting > a.candle_lighting
+
+
+def test_english_title():
+    settings = engine.Settings(latitude=32.0853, longitude=34.7818, timezone=TZ)
+    assert engine.build_plan(dt.date(2026, 12, 12), settings).title_en == "Parashat Miketz"
+    expected = {
+        dt.date(2027, 4, 24): "Chol HaMoed Pesach",
+        dt.date(2027, 7, 31): "Parashat Matot-Masei",
+        dt.date(2027, 10, 2): "Rosh Hashana",
+        dt.date(2027, 10, 23): "Shmini Atzeret",
+    }
+    for day, title in expected.items():
+        assert engine.build_plan(day, settings).title_en == title

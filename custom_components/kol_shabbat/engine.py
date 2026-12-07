@@ -13,6 +13,7 @@ Rules:
 
 from __future__ import annotations
 
+import contextvars
 import datetime as dt
 import json
 from dataclasses import dataclass, field
@@ -20,6 +21,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from hdate import HDateInfo, Location, Zmanim
+from hdate.translator import set_language
 
 DATA_FILE = Path(__file__).parent / "data" / "stories_he.json"
 
@@ -103,6 +105,7 @@ class Plan:
     has_chag: bool = False
     speech: str = ""  # text for the speaker, times in words
     display: str = ""  # same text with digital times, for phones and the UI
+    title_en: str = ""  # English title, for an English interface
 
     @property
     def key(self) -> str:
@@ -299,6 +302,29 @@ def _holiday_story_key(name: str, diaspora: bool) -> str | None:
     return key
 
 
+HOLIDAY_EN = {
+    "rosh_hashana": "Rosh Hashana",
+    "yom_kippur": "Yom Kippur",
+    "sukkot": "Sukkot",
+    "hol_hamoed_sukkot": "Chol HaMoed Sukkot",
+    "shmini_atzeret": "Shmini Atzeret",
+    "shmini_atzeret_diaspora": "Shmini Atzeret",
+    "pesach": "Pesach",
+    "hol_hamoed_pesach": "Chol HaMoed Pesach",
+    "pesach_vii": "Pesach (seventh day)",
+    "pesach_viii": "Pesach (eighth day)",
+    "shavuot": "Shavuot",
+}
+
+
+def _english(obj) -> str:
+    """hdate's English name, without changing the language for anyone else."""
+    def run() -> str:
+        set_language("en")
+        return str(obj)
+    return contextvars.copy_context().run(run)
+
+
 def build_plan(shabbat: dt.date, settings: Settings, data: dict | None = None) -> Plan:
     """Compute times, choose the content and write the announcement."""
     data = data or load_data()
@@ -359,6 +385,12 @@ def build_plan(shabbat: dt.date, settings: Settings, data: dict | None = None) -
         title = "פרשת " + data["parashot"][parasha]["name"]
     else:
         title = data["templates"]["greeting"].rstrip("!")
+    if shabbat_story:
+        title_en = HOLIDAY_EN.get(shabbat_story, "Shabbat Shalom")
+    elif parasha:
+        title_en = "Parashat " + _english(info.parasha_obj)
+    else:
+        title_en = "Shabbat Shalom"
 
     t = data["templates"]
 
@@ -401,6 +433,7 @@ def build_plan(shabbat: dt.date, settings: Settings, data: dict | None = None) -
         has_chag=has_chag,
         speech=compose(lambda v: time_words(v, data)),
         display=compose(lambda v: v.strftime("%H:%M")),
+        title_en=title_en,
     )
 
 

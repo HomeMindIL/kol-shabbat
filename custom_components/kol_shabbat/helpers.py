@@ -27,6 +27,8 @@ from .const import (
 from .engine import Settings
 
 JERUSALEM = (31.778, 35.235)
+WEEKDAYS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+WEEKDAYS_HE = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]
 
 
 def _jewish_calendar_entry(hass: HomeAssistant):

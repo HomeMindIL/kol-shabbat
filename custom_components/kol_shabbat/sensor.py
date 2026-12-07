@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import KolShabbatConfigEntry
 from .entity import KolShabbatEntity
+from .helpers import WEEKDAYS_EN, WEEKDAYS_HE
 
 
 async def async_setup_entry(
@@ -26,10 +27,6 @@ async def async_setup_entry(
         HavdalahSensor(m, "havdalah"),
         VoiceSensor(m, "voice"),
     ])
-
-
-WEEKDAYS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-WEEKDAYS_HE = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]
 
 
 def day_time(hass: HomeAssistant, value: dt.datetime | None) -> str | None:

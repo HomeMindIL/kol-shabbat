@@ -291,12 +291,14 @@ async def test_quota_error_is_explained(home, freezer):
         patch("custom_components.kol_shabbat.manager.async_get_media_source_audio",
               AsyncMock(side_effect=Exception("429 RESOURCE_EXHAUSTED. You exceeded your current quota"))),
         patch("custom_components.kol_shabbat.manager.persistent_notification.async_create",
-              lambda hass, msg, title, nid: created.append(msg)),
+              lambda hass, msg, title, nid: created.append((msg, title))),
     ):
         assert not await manager.async_prepare()
     await home.async_block_till_done()
     assert manager.audio_status == "quota"
-    assert created and "quota" in created[0] and "10:00" in created[0]
+    msg, title = created[0]
+    assert "quota" in msg and "10:00" in msg and title == "Kol Shabbat"
+    assert "Phones got the text" not in msg  # prepared ahead of time, nothing was sent yet
     voice = next(s for s in home.states.async_all("sensor") if s.attributes.get("options")
                  and "quota" in s.attributes["options"])
     assert voice.state == "quota"

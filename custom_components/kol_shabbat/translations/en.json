@@ -3,7 +3,7 @@
     "step": {
       "gemini": {
         "title": "A Hebrew voice is needed",
-        "description": "The announcement is read by the Google Gemini voice, which is not set up yet.\n\n1. Create a free API key in Google AI Studio.\n2. Settings → Devices & services → Add integration → Google Gemini, and paste the key.\n3. Come back here and press Submit to check again."
+        "description": "The announcement is read by the Google Gemini voice, which is not set up yet.\n\n1. Create a free API key in [Google AI Studio](https://aistudio.google.com/apikey) (free, no credit card).\n2. Settings → Devices & services → Add integration → Google Gemini, and paste the key.\n3. Come back here and press Submit to check again."
       },
       "when": {
         "title": "When to announce?",
@@ -19,14 +19,14 @@
               "candle_offset": "Candle lighting: minutes before sunset",
               "havdalah_offset": "Havdalah: minutes after sunset (0 = three stars)",
               "diaspora": "Diaspora (two-day festivals)",
-              "voice": "Voice"
+              "voice": "Gemini voice name (default: sulafat)"
             }
           }
         }
       },
       "where": {
         "title": "Where to play?",
-        "description": "Found {found} speakers and {phones} phones. Speakers are pre-selected, except TVs and bedrooms. {left_out}\n\nEvery speaker goes back to what it was playing, at its previous volume.",
+        "description": "Speakers found: {found} · Phones: {phones}. Speakers are pre-selected, except TVs and bedrooms. {left_out}\n\nEvery speaker goes back to what it was playing, at its previous volume.",
         "data": {
           "speakers": "Speakers",
           "phones": "Phone notification (with the text)",
@@ -41,7 +41,7 @@
     },
     "error": {
       "nothing_selected": "Choose at least one speaker or phone.",
-      "gemini_still_missing": "Google Gemini text-to-speech was still not found."
+      "gemini_still_missing": "Google Gemini was still not found. Add it in Settings → Devices & services, then press Submit again."
     },
     "abort": {
       "single_instance_allowed": "Kol Shabbat is already set up."
@@ -63,14 +63,14 @@
               "candle_offset": "Candle lighting: minutes before sunset",
               "havdalah_offset": "Havdalah: minutes after sunset (0 = three stars)",
               "diaspora": "Diaspora (two-day festivals)",
-              "voice": "Voice"
+              "voice": "Gemini voice name (default: sulafat)"
             }
           }
         }
       },
       "where": {
         "title": "Where to play?",
-        "description": "Found {found} speakers and {phones} phones. Speakers are pre-selected, except TVs and bedrooms. {left_out}\n\nEvery speaker goes back to what it was playing, at its previous volume.",
+        "description": "Speakers found: {found} · Phones: {phones}. Speakers are pre-selected, except TVs and bedrooms. {left_out}\n\nEvery speaker goes back to what it was playing, at its previous volume.",
         "data": {
           "speakers": "Speakers",
           "phones": "Phone notification (with the text)",
@@ -85,7 +85,7 @@
     },
     "error": {
       "nothing_selected": "Choose at least one speaker or phone.",
-      "gemini_still_missing": "Google Gemini text-to-speech was still not found."
+      "gemini_still_missing": "Google Gemini was still not found. Add it in Settings → Devices & services, then press Submit again."
     }
   },
   "selector": {
@@ -102,7 +102,7 @@
         "name": "Next announcement"
       },
       "portion": {
-        "name": "This week"
+        "name": "This week's portion"
       },
       "candle_lighting": {
         "name": "Candle lighting"
@@ -113,7 +113,7 @@
       "voice": {
         "name": "Voice",
         "state": {
-          "pending": "Waiting to be prepared",
+          "pending": "Not prepared yet",
           "ready": "Ready",
           "quota": "Daily quota used up",
           "error": "Error",
