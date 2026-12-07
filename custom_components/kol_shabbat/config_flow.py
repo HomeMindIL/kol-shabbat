@@ -98,8 +98,18 @@ class _Steps:
                 "candle": candle.strftime("%H:%M"),
                 "day": day,
                 "title": plan.title,
+                "voice": self._voice_line(),
             },
         )
+
+    def _voice_line(self) -> str:
+        """Tell the user which voice will be used (the check itself is silent)."""
+        found = gemini_tts_entity(self.hass) is not None
+        if _hebrew(self.hass):
+            return ("הקול: גוגל ג׳מיני נמצא בבית ✓ (מכסה חינמית: כעשר הקראות ביום)" if found
+                    else "הקול: גוגל ג׳מיני לא נמצא. בלעדיו יישלחו רק התראות לטלפון.")
+        return ("Voice: Google Gemini found ✓ (free quota: about ten readings a day)" if found
+                else "Voice: Google Gemini not found. Without it only phone notifications are sent.")
 
     def _save_when(self, user_input: dict[str, Any]) -> None:
         adv = dict(user_input.get(CONF_ADVANCED) or {})

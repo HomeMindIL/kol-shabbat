@@ -7,7 +7,7 @@
       },
       "when": {
         "title": "When to announce?",
-        "description": "This week's candle lighting: {day} at {candle} ({title}). It is calculated from your home location and updates every week. Choose how long before candle lighting the house should announce.",
+        "description": "This week's candle lighting: {day} at {candle} ({title}). It is calculated from your home location and updates every week. Choose how long before candle lighting the house should announce.\n\n{voice}",
         "data": {
           "lead_minutes": "Announcement time"
         },
@@ -51,7 +51,7 @@
     "step": {
       "init": {
         "title": "When to announce?",
-        "description": "This week's candle lighting: {day} at {candle} ({title}). It is calculated from your home location and updates every week. Choose how long before candle lighting the house should announce.",
+        "description": "This week's candle lighting: {day} at {candle} ({title}). It is calculated from your home location and updates every week. Choose how long before candle lighting the house should announce.\n\n{voice}",
         "data": {
           "lead_minutes": "Announcement time"
         },
@@ -109,6 +109,16 @@
       },
       "havdalah": {
         "name": "Havdalah"
+      },
+      "voice": {
+        "name": "Voice",
+        "state": {
+          "pending": "Waiting to be prepared",
+          "ready": "Ready",
+          "quota": "Daily quota used up",
+          "error": "Error",
+          "missing_voice": "Gemini not found"
+        }
       }
     },
     "switch": {

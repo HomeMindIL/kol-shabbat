@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+import datetime as dt
+
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -21,17 +24,29 @@ async def async_setup_entry(
         PortionSensor(m, "portion"),
         CandleSensor(m, "candle_lighting"),
         HavdalahSensor(m, "havdalah"),
+        VoiceSensor(m, "voice"),
     ])
 
 
+WEEKDAYS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+WEEKDAYS_HE = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]
+
+
+def day_time(hass: HomeAssistant, value: dt.datetime | None) -> str | None:
+    """'Friday 16:19' (or in Hebrew), shown instead of 'in 3 days'."""
+    if value is None:
+        return None
+    names = WEEKDAYS_HE if (hass.config.language or "").startswith("he") else WEEKDAYS_EN
+    return f"{names[value.weekday()]} {value.strftime('%H:%M')}"
+
+
 class NextAnnouncementSensor(KolShabbatEntity, SensorEntity):
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_icon = "mdi:bullhorn-variant"
 
     @property
     def native_value(self):
         p = self.manager.plan
-        return p.announce_at if p and self.manager.enabled else None
+        return day_time(self.hass, p.announce_at) if p and self.manager.enabled else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -40,6 +55,7 @@ class NextAnnouncementSensor(KolShabbatEntity, SensorEntity):
         if p is None:
             return {}
         return {
+            "timestamp": p.announce_at.isoformat(),
             "shabbat": p.shabbat.isoformat(),
             "title": p.title,
             "audio": m.audio_status,
@@ -82,20 +98,45 @@ class PortionSensor(KolShabbatEntity, SensorEntity):
 
 
 class CandleSensor(KolShabbatEntity, SensorEntity):
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_icon = "mdi:candle"
 
     @property
     def native_value(self):
         p = self.manager.plan
-        return p.candle_lighting if p else None
+        return day_time(self.hass, p.candle_lighting) if p else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        p = self.manager.plan
+        return {"timestamp": p.candle_lighting.isoformat()} if p else {}
 
 
 class HavdalahSensor(KolShabbatEntity, SensorEntity):
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_icon = "mdi:weather-night"
 
     @property
     def native_value(self):
         p = self.manager.plan
-        return p.havdalah if p else None
+        return day_time(self.hass, p.havdalah) if p and p.havdalah else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        p = self.manager.plan
+        return {"timestamp": p.havdalah.isoformat()} if p and p.havdalah else {}
+
+
+class VoiceSensor(KolShabbatEntity, SensorEntity):
+    """Is this week's audio ready?"""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["pending", "ready", "quota", "error", "missing_voice"]
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:account-voice"
+
+    @property
+    def native_value(self):
+        return self.manager.audio_status
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"error": self.manager.audio_error}

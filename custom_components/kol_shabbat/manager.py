@@ -69,7 +69,7 @@ class KolShabbatManager:
         self.upcoming: list[engine.Plan] = []
         self.enabled = True
         self.played: dict[str, str] = {}
-        self.audio_status = "pending"  # pending / ready / error / missing_voice
+        self.audio_status = "pending"  # pending / ready / quota / error / missing_voice
         self.audio_error: str | None = None
         self.last_announcement: str | None = None
         self._audio_key: str | None = None
@@ -213,7 +213,11 @@ class KolShabbatManager:
             return False
         if self.audio_status == "ready" and self._audio_key == self._text_key():
             return True
-        media_id = self.media_source_id()
+        try:
+            media_id = self.media_source_id()
+        except Exception as err:  # noqa: BLE001 - Gemini set up but not loaded
+            _LOGGER.warning("Google Gemini text-to-speech is not available: %s", err)
+            media_id = None
         if media_id is None:
             self.audio_status = "missing_voice"
             self.audio_error = "Google Gemini text-to-speech is not set up"
@@ -223,8 +227,10 @@ class KolShabbatManager:
         try:
             extension, data = await async_get_media_source_audio(self.hass, media_id)
         except Exception as err:  # noqa: BLE001 - quota, network, key...
-            self.audio_status = "error"
-            self.audio_error = str(err)[:250]
+            text = str(err)
+            quota = "429" in text or "RESOURCE_EXHAUSTED" in text or "quota" in text.lower()
+            self.audio_status = "quota" if quota else "error"
+            self.audio_error = text[:250]
             _LOGGER.warning("Could not create the Kol Shabbat audio: %s", err)
             if retry and dt_util.now() < self.plan.announce_at - dt.timedelta(minutes=RETRY_MINUTES / 4):
                 self._timers.append(async_call_later(self.hass, RETRY_MINUTES * 60, self._timer_prepare))
@@ -241,15 +247,28 @@ class KolShabbatManager:
         return True
 
     def _problem(self, reason: str) -> None:
-        title = "Kol Shabbat"
-        when = self.plan.announce_at.strftime("%a %H:%M") if self.plan else ""
-        persistent_notification.async_create(
-            self.hass,
-            f"The audio for this Shabbat ({when}) could not be prepared: {reason}\n\n"
-            "Phones (if chosen) still get the text. Check the Google Gemini integration.",
-            title,
-            NOTIFICATION_ID,
-        )
+        he = (self.hass.config.language or "").startswith("he")
+        when = self.plan.announce_at.strftime("%H:%M") if self.plan else ""
+        if self.audio_status == "quota":
+            msg = (
+                "הקול לא נוצר: המכסה היומית החינמית של גוגל ג׳מיני נגמרה. היא מתחדשת בכל יום בסביבות 10:00 בבוקר. "
+                f"הטלפונים קיבלו את הטקסט. ההכרזה של יום שישי ({when}) תנסה שוב בעצמה."
+                if he else
+                "The voice could not be created: the free daily Google Gemini quota is used up. It renews every day "
+                f"(around 10:00 Israel time). Phones got the text. Friday's announcement ({when}) will try again by itself."
+            )
+        elif self.audio_status == "missing_voice":
+            msg = (
+                "הקול לא נוצר: האינטגרציה של גוגל ג׳מיני לא נמצאה. התקינו אותה מחדש בהגדרות ← מכשירים ושירותים."
+                if he else
+                "The voice could not be created: the Google Gemini integration was not found. Add it again in Settings → Devices & services."
+            )
+        else:
+            msg = (
+                f"הקול לא נוצר. הסיבה מגוגל: {reason}"
+                if he else f"The voice could not be created. Google said: {reason}"
+            )
+        persistent_notification.async_create(self.hass, msg, "Kol Shabbat", NOTIFICATION_ID)
 
     # ------------------------------------------------------------ announce
 

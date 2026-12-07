@@ -100,8 +100,7 @@ async def test_switch_turns_schedule_off(home):
     assert home.states.get(switch).state == "on"
     await home.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
     assert home.states.get(switch).state == "off"
-    sensor = next(s for s in home.states.async_all("sensor") if s.attributes.get("device_class") == "timestamp"
-                  and "upcoming" in s.attributes)
+    sensor = next(s for s in home.states.async_all("sensor") if "upcoming" in s.attributes)
     assert sensor.state == "unknown"
     assert len(sensor.attributes["upcoming"]) == 6
     assert await home.config_entries.async_unload(entry.entry_id)
@@ -266,3 +265,46 @@ async def test_bedroom_speaker_named_and_picker_limited(home):
     assert speakers_key.default() == [living.entity_id]
     include = schema[speakers_key].config["include_entities"]
     assert tv.entity_id not in include and bed.entity_id in include
+
+
+async def test_times_show_day_and_hour(home, freezer):
+    entry = await _setup(home, {}, freezer, FRIDAY_CANDLES - dt.timedelta(days=2))
+    states = {s.attributes.get("timestamp"): s.state for s in home.states.async_all("sensor")}
+    plan = entry.runtime_data.plan
+    assert states[FRIDAY_CANDLES.isoformat()] == "Friday 16:17"
+    assert states[plan.havdalah.isoformat()] == "Saturday " + plan.havdalah.strftime("%H:%M")
+    assert states[plan.announce_at.isoformat()] == "Friday 15:17"
+    home.config.language = "he"
+    entry.runtime_data._notify()
+    await home.async_block_till_done()
+    states = {s.attributes.get("timestamp"): s.state for s in home.states.async_all("sensor")}
+    assert states[FRIDAY_CANDLES.isoformat()] == "שישי 16:17"
+
+
+async def test_quota_error_is_explained(home, freezer):
+    add_gemini(home)
+    entry = await _setup(home, {}, freezer, FRIDAY_CANDLES - dt.timedelta(days=3))
+    manager = entry.runtime_data
+    created: list = []
+    with (
+        patch.object(manager, "media_source_id", return_value="media-source://tts/test"),
+        patch("custom_components.kol_shabbat.manager.async_get_media_source_audio",
+              AsyncMock(side_effect=Exception("429 RESOURCE_EXHAUSTED. You exceeded your current quota"))),
+        patch("custom_components.kol_shabbat.manager.persistent_notification.async_create",
+              lambda hass, msg, title, nid: created.append(msg)),
+    ):
+        assert not await manager.async_prepare()
+    await home.async_block_till_done()
+    assert manager.audio_status == "quota"
+    assert created and "quota" in created[0] and "10:00" in created[0]
+    voice = next(s for s in home.states.async_all("sensor") if s.attributes.get("options")
+                 and "quota" in s.attributes["options"])
+    assert voice.state == "quota"
+
+
+async def test_gemini_not_loaded_is_missing_voice(home, freezer):
+    add_gemini(home)  # registered, but no TTS provider is loaded
+    entry = await _setup(home, {}, freezer, FRIDAY_CANDLES - dt.timedelta(days=3))
+    manager = entry.runtime_data
+    assert not await manager.async_prepare()
+    assert manager.audio_status == "missing_voice"
