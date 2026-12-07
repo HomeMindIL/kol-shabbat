@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.DS_Store
+.env
+*.local
+secrets.yaml
+# private working notes and audio samples, never published
+drafts/
+*.mp3
+*.mp4
+*.wav

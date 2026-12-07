@@ -1,0 +1,247 @@
+"""Home Assistant tests: setup flow, entities, phone push."""
+
+import pytest
+
+pytest.importorskip("pytest_homeassistant_custom_component")
+
+from homeassistant import config_entries  # noqa: E402
+from homeassistant.core import HomeAssistant, ServiceCall  # noqa: E402
+from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
+from homeassistant.helpers import entity_registry as er  # noqa: E402
+from pytest_homeassistant_custom_component.common import MockConfigEntry  # noqa: E402
+
+from custom_components.kol_shabbat.const import DOMAIN  # noqa: E402
+
+
+@pytest.fixture
+async def home(hass: HomeAssistant):
+    hass.config.latitude = 32.0853
+    hass.config.longitude = 34.7818
+    await hass.config.async_set_time_zone("Asia/Jerusalem")
+    hass.config.country = "IL"
+    return hass
+
+
+def add_gemini(hass: HomeAssistant) -> str:
+    entry = er.async_get(hass).async_get_or_create("tts", "google_generative_ai_conversation", "gemini_tts")
+    return entry.entity_id
+
+
+def add_phone(hass: HomeAssistant, calls: list):
+    async def handler(call: ServiceCall):
+        calls.append(call.data)
+
+    hass.services.async_register("notify", "mobile_app_test_phone", handler)
+
+
+async def test_flow_asks_for_gemini_when_missing(home):
+    result = await home.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "gemini"
+    result = await home.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["errors"] == {"base": "gemini_still_missing"}
+    add_gemini(home)
+    result = await home.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "when"
+
+
+async def test_full_flow_creates_entry(home):
+    add_gemini(home)
+    calls: list = []
+    add_phone(home, calls)
+    result = await home.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["step_id"] == "when"
+    assert result["description_placeholders"]["candle"].count(":") == 1
+    result = await home.config_entries.flow.async_configure(result["flow_id"], {
+        "lead_minutes": "30",
+        "advanced": {"candle_offset": 20, "havdalah_offset": 0, "diaspora": False, "voice": "Sulafat"},
+    })
+    assert result["step_id"] == "where"
+    # Nothing chosen -> error.
+    bad = await home.config_entries.flow.async_configure(result["flow_id"], {
+        "speakers": [], "phones": [], "volume_mode": "same", "volume": 40})
+    assert bad["errors"] == {"base": "nothing_selected"}
+    result = await home.config_entries.flow.async_configure(result["flow_id"], {
+        "speakers": [], "phones": ["mobile_app_test_phone"], "volume_mode": "same", "volume": 40})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    opts = result["options"]
+    assert opts["lead_minutes"] == 30
+    assert opts["voice"] == "sulafat"
+    assert opts["advanced"]["candle_offset"] == 20
+    assert opts["phones"] == ["mobile_app_test_phone"]
+    await home.async_block_till_done()
+
+    states = {s.entity_id: s for s in home.states.async_all() if s.entity_id.split(".")[1].startswith("kol_shabbat")}
+    assert any(e.startswith("sensor.") and "next_announcement" in e for e in states), list(states)
+    portion = next(s for e, s in states.items() if "portion" in e or "this_week" in e)
+    assert "text" in portion.attributes and portion.attributes["text"].startswith("שבת שלום")
+
+    # Play now: the phone gets the text even without a voice.
+    button = next(e for e in states if e.startswith("button."))
+    await home.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    await home.async_block_till_done()
+    assert calls and calls[0]["message"].startswith("שבת שלום")
+    assert calls[0]["title"] == portion.state
+
+
+async def test_single_instance(home):
+    MockConfigEntry(domain=DOMAIN, options={"phones": ["x"]}).add_to_hass(home)
+    result = await home.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["type"] is FlowResultType.ABORT
+
+
+async def test_switch_turns_schedule_off(home):
+    add_gemini(home)
+    entry = MockConfigEntry(domain=DOMAIN, options={"phones": [], "speakers": [], "lead_minutes": 60})
+    entry.add_to_hass(home)
+    assert await home.config_entries.async_setup(entry.entry_id)
+    await home.async_block_till_done()
+    switch = next(s.entity_id for s in home.states.async_all("switch"))
+    assert home.states.get(switch).state == "on"
+    await home.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
+    assert home.states.get(switch).state == "off"
+    sensor = next(s for s in home.states.async_all("sensor") if s.attributes.get("device_class") == "timestamp"
+                  and "upcoming" in s.attributes)
+    assert sensor.state == "unknown"
+    assert len(sensor.attributes["upcoming"]) == 6
+    assert await home.config_entries.async_unload(entry.entry_id)
+
+
+async def test_options_flow(home):
+    add_gemini(home)
+    entry = MockConfigEntry(domain=DOMAIN, options={"phones": [], "speakers": ["media_player.x"], "lead_minutes": 60})
+    entry.add_to_hass(home)
+    assert await home.config_entries.async_setup(entry.entry_id)
+    await home.async_block_till_done()
+    result = await home.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "init"
+    result = await home.config_entries.options.async_configure(result["flow_id"], {
+        "lead_minutes": "90",
+        "advanced": {"candle_offset": 18, "havdalah_offset": 0, "diaspora": False, "voice": "sulafat"},
+    })
+    result = await home.config_entries.options.async_configure(result["flow_id"], {
+        "speakers": ["media_player.x"], "phones": [], "volume_mode": "each", "volume": 40})
+    assert result["step_id"] == "volumes"
+    result = await home.config_entries.options.async_configure(result["flow_id"], {"media_player.x": 55})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["lead_minutes"] == 90
+    assert entry.options["volumes"] == {"media_player.x": 55}
+    await home.async_block_till_done()
+
+
+# ---------------------------------------------------------------- schedule and playback
+
+import datetime as dt  # noqa: E402
+from unittest.mock import AsyncMock, patch  # noqa: E402
+
+from homeassistant.util import dt as dt_util  # noqa: E402
+from pytest_homeassistant_custom_component.common import async_fire_time_changed  # noqa: E402
+
+FRIDAY_CANDLES = dt.datetime(2026, 12, 11, 16, 20, tzinfo=dt.timezone(dt.timedelta(hours=2)))  # Tel Aviv, offset 20
+
+
+async def _setup(hass, options, freezer, at):
+    freezer.move_to(at)
+    entry = MockConfigEntry(domain=DOMAIN, options={"lead_minutes": 60, "speakers": [], "phones": [],
+                                                    "advanced": {"candle_offset": 20}, **options})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_announces_on_time_once(home, freezer):
+    calls: list = []
+    add_phone(home, calls)
+    entry = await _setup(home, {"phones": ["mobile_app_test_phone"]}, freezer,
+                         FRIDAY_CANDLES - dt.timedelta(hours=2))
+    plan = entry.runtime_data.plan
+    assert plan.candle_lighting == FRIDAY_CANDLES
+    assert calls == []
+    freezer.move_to(plan.announce_at + dt.timedelta(seconds=1))
+    async_fire_time_changed(home)
+    await home.async_block_till_done()
+    assert len(calls) == 1
+    # A restart in the same window does not repeat it.
+    await home.config_entries.async_reload(entry.entry_id)
+    freezer.tick(dt.timedelta(seconds=30))
+    async_fire_time_changed(home)
+    await home.async_block_till_done()
+    assert len(calls) == 1
+
+
+async def test_catch_up_before_candles_only(home, freezer):
+    calls: list = []
+    add_phone(home, calls)
+    # Home Assistant was off at announce time and comes back 20 minutes before candle lighting.
+    await _setup(home, {"phones": ["mobile_app_test_phone"]}, freezer, FRIDAY_CANDLES - dt.timedelta(minutes=20))
+    freezer.tick(dt.timedelta(seconds=15))
+    async_fire_time_changed(home)
+    await home.async_block_till_done()
+    assert len(calls) == 1
+
+
+async def test_never_after_candle_lighting(home, freezer):
+    calls: list = []
+    add_phone(home, calls)
+    entry = await _setup(home, {"phones": ["mobile_app_test_phone"]}, freezer,
+                         FRIDAY_CANDLES - dt.timedelta(minutes=1))
+    freezer.tick(dt.timedelta(seconds=15))
+    async_fire_time_changed(home)
+    await home.async_block_till_done()
+    assert calls == []
+    # After candle lighting the plan moves to next week.
+    freezer.move_to(FRIDAY_CANDLES + dt.timedelta(minutes=2))
+    async_fire_time_changed(home)
+    await home.async_block_till_done()
+    assert entry.runtime_data.plan.shabbat == dt.date(2026, 12, 19)
+
+
+async def test_speaker_volume_is_restored(home, freezer):
+    home.states.async_set("media_player.kitchen", "playing",
+                          {"volume_level": 0.2, "supported_features": 0, "friendly_name": "Kitchen"})
+    entry = await _setup(home, {"speakers": ["media_player.kitchen"], "volume": 40}, freezer,
+                         FRIDAY_CANDLES - dt.timedelta(hours=5))
+    manager = entry.runtime_data
+    recorded = AsyncMock(return_value=True)
+    with (
+        patch.object(manager, "media_source_id", return_value="media-source://tts/test"),
+        patch("custom_components.kol_shabbat.manager.async_get_media_source_audio",
+              AsyncMock(return_value=("mp3", b"0" * 400000))),
+        patch("custom_components.kol_shabbat.player._call", recorded),
+        patch("custom_components.kol_shabbat.player.asyncio.sleep", AsyncMock()),
+    ):
+        await manager.async_announce(manual=True)
+    steps = [(c.args[2], c.args[3]) for c in recorded.call_args_list]
+    services = [s for s, _ in steps]
+    assert services == ["volume_set", "play_media", "volume_set"]
+    assert steps[0][1]["volume_level"] == 0.4
+    assert steps[1][1]["media_content_id"] == "media-source://tts/test"
+    assert steps[2][1]["volume_level"] == 0.2
+    assert manager.audio_status == "ready"
+    assert manager.plan.key not in manager.played  # manual play does not cancel Friday's
+
+
+async def test_sonos_snapshot_group_restore(home, freezer):
+    for name in ("living", "dining"):
+        home.states.async_set(f"media_player.{name}", "paused", {"volume_level": 0.3, "supported_features": 0})
+    entry = await _setup(home, {"speakers": ["media_player.living", "media_player.dining"],
+                                "volume_mode": "each", "volumes": {"media_player.living": 50}, "volume": 30},
+                         freezer, FRIDAY_CANDLES - dt.timedelta(hours=5))
+    manager = entry.runtime_data
+    recorded = AsyncMock(return_value=True)
+    with (
+        patch.object(manager, "media_source_id", return_value="media-source://tts/test"),
+        patch("custom_components.kol_shabbat.manager.async_get_media_source_audio",
+              AsyncMock(return_value=("mp3", b"0" * 400000))),
+        patch("custom_components.kol_shabbat.player.is_sonos", return_value=True),
+        patch("custom_components.kol_shabbat.player._call", recorded),
+        patch("custom_components.kol_shabbat.player.asyncio.sleep", AsyncMock()),
+    ):
+        await manager.async_announce(manual=True)
+    steps = [(c.args[1] + "." + c.args[2], c.args[3]) for c in recorded.call_args_list]
+    names = [s for s, _ in steps]
+    assert names[0] == "sonos.snapshot" and names[-1] == "sonos.restore"
+    assert "media_player.join" in names and names.count("media_player.play_media") == 1
+    volumes = {d["entity_id"]: d["volume_level"] for s, d in steps if s == "media_player.volume_set"}
+    assert volumes == {"media_player.living": 0.5, "media_player.dining": 0.3}

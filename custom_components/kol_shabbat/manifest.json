@@ -1,0 +1,28 @@
+{
+  "domain": "kol_shabbat",
+  "name": "Kol Shabbat",
+  "after_dependencies": [
+    "google_generative_ai_conversation",
+    "jewish_calendar",
+    "mobile_app",
+    "sonos"
+  ],
+  "codeowners": [
+    "@HomeMindIL"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "media_player",
+    "notify",
+    "tts"
+  ],
+  "documentation": "https://github.com/HomeMindIL/kol-shabbat",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/HomeMindIL/kol-shabbat/issues",
+  "requirements": [
+    "hdate[astral]==1.2.2"
+  ],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

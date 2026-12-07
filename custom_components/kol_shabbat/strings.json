@@ -1,0 +1,125 @@
+{
+  "config": {
+    "step": {
+      "gemini": {
+        "title": "A Hebrew voice is needed",
+        "description": "The announcement is read by the Google Gemini voice, which is not set up yet.\n\n1. Create a free API key in Google AI Studio.\n2. Settings → Devices & services → Add integration → Google Gemini, and paste the key.\n3. Come back here and press Submit to check again."
+      },
+      "when": {
+        "title": "When to announce?",
+        "description": "This week's candle lighting: {day} at {candle} ({title}). It is calculated from your home location and updates every week. Choose how long before candle lighting the house should announce.",
+        "data": {
+          "lead_minutes": "Announcement time"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "Taken from the Jewish Calendar integration when it is set up, otherwise from your home location.",
+            "data": {
+              "candle_offset": "Candle lighting: minutes before sunset",
+              "havdalah_offset": "Havdalah: minutes after sunset (0 = three stars)",
+              "diaspora": "Diaspora (two-day festivals)",
+              "voice": "Voice"
+            }
+          }
+        }
+      },
+      "where": {
+        "title": "Where to play?",
+        "description": "Found {found} speakers and {phones} phones. Speakers are pre-selected except TVs and bedrooms. Every speaker goes back to what it was playing, at its previous volume.",
+        "data": {
+          "speakers": "Speakers",
+          "phones": "Phone notification (with the text)",
+          "volume_mode": "Volume",
+          "volume": "Volume for all speakers"
+        }
+      },
+      "volumes": {
+        "title": "Volume per speaker",
+        "description": "Choose a volume for each speaker."
+      }
+    },
+    "error": {
+      "nothing_selected": "Choose at least one speaker or phone.",
+      "gemini_still_missing": "Google Gemini text-to-speech was still not found."
+    },
+    "abort": {
+      "single_instance_allowed": "Kol Shabbat is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "When to announce?",
+        "description": "This week's candle lighting: {day} at {candle} ({title}). It is calculated from your home location and updates every week. Choose how long before candle lighting the house should announce.",
+        "data": {
+          "lead_minutes": "Announcement time"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "description": "Taken from the Jewish Calendar integration when it is set up, otherwise from your home location.",
+            "data": {
+              "candle_offset": "Candle lighting: minutes before sunset",
+              "havdalah_offset": "Havdalah: minutes after sunset (0 = three stars)",
+              "diaspora": "Diaspora (two-day festivals)",
+              "voice": "Voice"
+            }
+          }
+        }
+      },
+      "where": {
+        "title": "Where to play?",
+        "description": "Found {found} speakers and {phones} phones. Speakers are pre-selected except TVs and bedrooms. Every speaker goes back to what it was playing, at its previous volume.",
+        "data": {
+          "speakers": "Speakers",
+          "phones": "Phone notification (with the text)",
+          "volume_mode": "Volume",
+          "volume": "Volume for all speakers"
+        }
+      },
+      "volumes": {
+        "title": "Volume per speaker",
+        "description": "Choose a volume for each speaker."
+      }
+    },
+    "error": {
+      "nothing_selected": "Choose at least one speaker or phone.",
+      "gemini_still_missing": "Google Gemini text-to-speech was still not found."
+    }
+  },
+  "selector": {
+    "volume_mode": {
+      "options": {
+        "same": "Same volume for all",
+        "each": "Per speaker"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next_announcement": {
+        "name": "Next announcement"
+      },
+      "portion": {
+        "name": "This week"
+      },
+      "candle_lighting": {
+        "name": "Candle lighting"
+      },
+      "havdalah": {
+        "name": "Havdalah"
+      }
+    },
+    "switch": {
+      "announcements": {
+        "name": "Weekly announcements"
+      }
+    },
+    "button": {
+      "play_now": {
+        "name": "Play now"
+      }
+    }
+  }
+}
