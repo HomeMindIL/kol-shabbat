@@ -26,7 +26,7 @@
       },
       "where": {
         "title": "Where to play?",
-        "description": "Found {found} speakers and {phones} phones. Speakers are pre-selected except TVs and bedrooms. Every speaker goes back to what it was playing, at its previous volume.",
+        "description": "Found {found} speakers and {phones} phones. Speakers are pre-selected, except TVs and bedrooms. {left_out}\n\nEvery speaker goes back to what it was playing, at its previous volume.",
         "data": {
           "speakers": "Speakers",
           "phones": "Phone notification (with the text)",
@@ -70,7 +70,7 @@
       },
       "where": {
         "title": "Where to play?",
-        "description": "Found {found} speakers and {phones} phones. Speakers are pre-selected except TVs and bedrooms. Every speaker goes back to what it was playing, at its previous volume.",
+        "description": "Found {found} speakers and {phones} phones. Speakers are pre-selected, except TVs and bedrooms. {left_out}\n\nEvery speaker goes back to what it was playing, at its previous volume.",
         "data": {
           "speakers": "Speakers",
           "phones": "Phone notification (with the text)",

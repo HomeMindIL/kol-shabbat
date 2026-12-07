@@ -242,3 +242,14 @@ def test_mevarchim_line_names_the_days():
 def test_chanukah_reminder():
     plans = _hebrew_year_shabbatot(5787, ISRAEL)
     assert any("נרות החנוכה" in p.speech for p in plans)
+
+
+def test_elevation_is_used_not_jerusalem_default():
+    """hdate's Location defaults to Jerusalem's 754 m; sea-level homes set sunset minutes earlier."""
+    low = engine.Settings(latitude=32.0853, longitude=34.7818, timezone=TZ, elevation=0)
+    high = engine.Settings(latitude=32.0853, longitude=34.7818, timezone=TZ, elevation=754)
+    a = engine.build_plan(dt.date(2026, 12, 12), low)
+    b = engine.build_plan(dt.date(2026, 12, 12), high)
+    assert a.candle_lighting.strftime("%H:%M") == "16:19"
+    assert a.havdalah.strftime("%H:%M") == "17:17"
+    assert b.candle_lighting > a.candle_lighting

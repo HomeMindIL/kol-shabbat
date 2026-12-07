@@ -69,6 +69,7 @@ class Settings:
     latitude: float
     longitude: float
     timezone: str
+    elevation: float = 0.0  # meters; hdate's own default is Jerusalem's 754 m
     diaspora: bool = False
     candle_offset: int = 18  # minutes before sunset
     havdalah_offset: int = 0  # minutes after sunset; 0 = when three stars appear
@@ -80,6 +81,7 @@ class Settings:
             latitude=self.latitude,
             longitude=self.longitude,
             timezone=self.timezone,
+            altitude=self.elevation,
             diaspora=self.diaspora,
         )
 

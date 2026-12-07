@@ -137,7 +137,7 @@ from unittest.mock import AsyncMock, patch  # noqa: E402
 from homeassistant.util import dt as dt_util  # noqa: E402
 from pytest_homeassistant_custom_component.common import async_fire_time_changed  # noqa: E402
 
-FRIDAY_CANDLES = dt.datetime(2026, 12, 11, 16, 20, tzinfo=dt.timezone(dt.timedelta(hours=2)))  # Tel Aviv, offset 20
+FRIDAY_CANDLES = dt.datetime(2026, 12, 11, 16, 17, tzinfo=dt.timezone(dt.timedelta(hours=2)))  # Tel Aviv, offset 20
 
 
 async def _setup(hass, options, freezer, at):
@@ -245,3 +245,24 @@ async def test_sonos_snapshot_group_restore(home, freezer):
     assert "media_player.join" in names and names.count("media_player.play_media") == 1
     volumes = {d["entity_id"]: d["volume_level"] for s, d in steps if s == "media_player.volume_set"}
     assert volumes == {"media_player.living": 0.5, "media_player.dining": 0.3}
+
+
+async def test_bedroom_speaker_named_and_picker_limited(home):
+    add_gemini(home)
+    reg = er.async_get(home)
+    living = reg.async_get_or_create("media_player", "sonos", "living", suggested_object_id="living_speaker")
+    bed = reg.async_get_or_create("media_player", "sonos", "bed", suggested_object_id="bedroom_speaker")
+    tv = reg.async_get_or_create("media_player", "samsungtv", "tv", suggested_object_id="living_tv")
+    home.states.async_set(bed.entity_id, "idle", {"friendly_name": "Bedroom Speaker"})
+    result = await home.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await home.config_entries.flow.async_configure(result["flow_id"], {
+        "lead_minutes": "60",
+        "advanced": {"candle_offset": 18, "havdalah_offset": 0, "diaspora": False, "voice": "sulafat"},
+    })
+    assert result["step_id"] == "where"
+    assert "Bedroom Speaker" in result["description_placeholders"]["left_out"]
+    schema = result["data_schema"].schema
+    speakers_key = next(k for k in schema if str(k) == "speakers")
+    assert speakers_key.default() == [living.entity_id]
+    include = schema[speakers_key].config["include_entities"]
+    assert tv.entity_id not in include and bed.entity_id in include

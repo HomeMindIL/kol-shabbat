@@ -118,10 +118,11 @@ class _Steps:
         phones = phone_services(self.hass)
         default_speakers = opts.get(CONF_SPEAKERS, preselect)
         default_phones = opts.get(CONF_PHONES, [] if speakers else list(phones))
+        picker = selector.EntitySelectorConfig(domain="media_player", multiple=True)
+        if speakers:
+            picker["include_entities"] = sorted(set(speakers) | set(default_speakers))
         schema = vol.Schema({
-            vol.Optional(CONF_SPEAKERS, default=default_speakers): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="media_player", multiple=True)
-            ),
+            vol.Optional(CONF_SPEAKERS, default=default_speakers): selector.EntitySelector(picker),
             vol.Optional(CONF_PHONES, default=[p for p in default_phones if p in phones]): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[selector.SelectOptionDict(value=k, label=v) for k, v in phones.items()],
@@ -145,8 +146,27 @@ class _Steps:
             step_id=step_id,
             data_schema=schema,
             errors=errors,
-            description_placeholders={"found": str(len(speakers)), "phones": str(len(phones))},
+            description_placeholders={
+                "found": str(len(speakers)),
+                "phones": str(len(phones)),
+                "left_out": self._left_out_text(speakers, preselect),
+            },
         )
+
+    def _left_out_text(self, speakers: list[str], preselect: list[str]) -> str:
+        """Name the speakers that were found but not pre-selected."""
+        names = []
+        for entity_id in speakers:
+            if entity_id in preselect:
+                continue
+            state = self.hass.states.get(entity_id)
+            names.append(state.name if state else entity_id)
+        if not names:
+            return ""
+        joined = ", ".join(names)
+        if _hebrew(self.hass):
+            return f"לא סומנו מראש, כי הם בחדרי שינה: {joined}. אפשר להוסיף אותם ברשימה."
+        return f"Not pre-selected because they are in bedrooms: {joined}. You can add them in the list."
 
     def _check_where(self, user_input: dict[str, Any]) -> dict[str, str]:
         if not user_input.get(CONF_SPEAKERS) and not user_input.get(CONF_PHONES):

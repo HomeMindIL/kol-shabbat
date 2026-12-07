@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_TIME_ZONE
+from homeassistant.const import CONF_ELEVATION, CONF_LATITUDE, CONF_LONGITUDE, CONF_TIME_ZONE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -55,6 +55,7 @@ def default_calendar(hass: HomeAssistant) -> dict[str, Any]:
             CONF_LATITUDE: lat,
             CONF_LONGITUDE: lon,
             CONF_TIME_ZONE: entry.data.get(CONF_TIME_ZONE, hass.config.time_zone),
+            CONF_ELEVATION: entry.data.get(CONF_ELEVATION, hass.config.elevation),
             CONF_DIASPORA: bool(entry.data.get("diaspora", False)),
             CONF_CANDLE_OFFSET: int(entry.options.get("candle_lighting_minutes_before_sunset", 18)),
             CONF_HAVDALAH_OFFSET: int(entry.options.get("havdalah_minutes_after_sunset", 0)),
@@ -66,6 +67,7 @@ def default_calendar(hass: HomeAssistant) -> dict[str, Any]:
         CONF_LATITUDE: lat,
         CONF_LONGITUDE: lon,
         CONF_TIME_ZONE: hass.config.time_zone,
+        CONF_ELEVATION: hass.config.elevation,
         CONF_DIASPORA: country not in (None, "IL"),
         CONF_CANDLE_OFFSET: 40 if _near_jerusalem(lat, lon) else 18,
         CONF_HAVDALAH_OFFSET: 0,
@@ -81,6 +83,7 @@ def build_settings(hass: HomeAssistant, options: dict[str, Any]) -> Settings:
         latitude=float(base[CONF_LATITUDE]),
         longitude=float(base[CONF_LONGITUDE]),
         timezone=str(base[CONF_TIME_ZONE]),
+        elevation=float(base[CONF_ELEVATION] or 0),
         diaspora=bool(adv.get(CONF_DIASPORA, base[CONF_DIASPORA])),
         candle_offset=int(adv.get(CONF_CANDLE_OFFSET, base[CONF_CANDLE_OFFSET])),
         havdalah_offset=int(adv.get(CONF_HAVDALAH_OFFSET, base[CONF_HAVDALAH_OFFSET])),
