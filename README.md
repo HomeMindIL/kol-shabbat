@@ -39,11 +39,12 @@ A Home Assistant integration that plays a short, family-friendly story of the we
 
 ### ⁧התקנה בקצרה⁩
 
-1. ⁧**Settings ← Marketplace ← Add from link**, מדביקים את כתובת המאגר הזה ולוחצים Add. בפעם הראשונה החנות מבקשת לחבר חשבון גיטהאב חינמי עם קוד של 8 תווים. החלון נסגר לבד, ועדיין לא הותקן כלום.⁩
+1. ⁧**Settings ← Marketplace ← Add from link**, מדביקים את כתובת המאגר הזה ולוחצים Add. בפעם הראשונה החנות מבקשת לחבר חשבון גיטהאב חינמי עם קוד של 8 תווים. כשמופיעה ההודעה שהחיבור הצליח, לוחצים Close ושוב Add. החלון נסגר לבד, ועדיין לא הותקן כלום.⁩
 2. ⁧לוחצים על **Kol Shabbat** בראש החנות ואז **Install**. מסך ההגדרה נפתח מיד, בלי הפעלה מחדש.⁩
 3. ⁧**מתי**: רואים את שעת הדלקת הנרות של השבוע ושורה שמאשרת שהקול של ג׳מיני נמצא. בוחרים כמה זמן לפני הדלקת הנרות להכריז (15 עד 120 דקות, ברירת מחדל שעה).⁩
-4. ⁧**איפה**: הרמקולים כבר מסומנים. טלוויזיות וחדרי שינה לא מסומנים, והמסך כותב את שמם. מוסיפים טלפונים אם רוצים ובוחרים עוצמה.⁩
-5. ⁧בחלון של הום אסיסטנט "Name and assign" לא צריך אזור: לוחצים **Skip and finish**.⁩
+4. ⁧**איפה**: הרמקולים כבר מסומנים. טלוויזיות וחדרי שינה לא מסומנים, והמסך כותב את שמם. מוסיפים טלפונים אם רוצים.⁩
+5. ⁧**עוצמה**: מחוון לכל רמקול, ברירת מחדל 40%. אחרי ההכרזה כל רמקול חוזר לעוצמה שהייתה לו.⁩
+6. ⁧בחלון של הום אסיסטנט "Name and assign" לא צריך אזור: לוחצים **Skip and finish**.⁩
 
 ⁧כל צעד, עם מה שרואים על המסך, ב[מדריך ההתקנה המלא](https://homemindil.github.io/kol-shabbat/). בגרסאות ישנות של HACS ההוספה היא דרך Custom repositories, ואחרי ההורדה צריך הפעלה מחדש.⁩
 
@@ -115,11 +116,12 @@ The Jewish Calendar integration is **not** required. If it is set up, Kol Shabba
 
 ### Install in short
 
-1. **Settings → Marketplace → Add from link**, paste this repository's address, press **Add**. The first time, the store asks you to connect a free GitHub account with an 8-character code. The window closes by itself; nothing is installed yet.
+1. **Settings → Marketplace → Add from link**, paste this repository's address, press **Add**. The first time, the store asks you to connect a free GitHub account with an 8-character code. When "Reconfiguration was successful" appears, press **Close** and **Add** again. The window closes by itself; nothing is installed yet.
 2. Open **Kol Shabbat** at the top of the store and press **Install**. The setup opens right away, no restart needed.
 3. **When**: see this week's candle-lighting time and a line confirming the Gemini voice was found. Pick how long before candle lighting to announce (15–120 minutes, default 60).
-4. **Where**: speakers are pre-selected. TVs and bedrooms are left out and named on the screen. Add phones if you like and pick a volume.
-5. Home Assistant's own **Name and assign** dialog needs no area: press **Skip and finish**.
+4. **Where**: speakers are pre-selected. TVs and bedrooms are left out and named on the screen. Add phones if you like.
+5. **Volume**: one slider per speaker, default 40%. After the announcement every speaker goes back to its previous volume.
+6. Home Assistant's own **Name and assign** dialog needs no area: press **Skip and finish**.
 
 Every step, with screenshots: [full install guide in Hebrew](https://homemindil.github.io/kol-shabbat/). In older HACS you add the repository under ⋮ → Custom repositories (type *Integration*) and restart after the download.
 
