@@ -306,6 +306,25 @@ async def test_quota_error_is_explained(home, freezer):
     assert voice.state == "quota"
 
 
+async def test_error_text_hides_keys(home, freezer):
+    add_gemini(home)
+    entry = await _setup(home, {}, freezer, FRIDAY_CANDLES - dt.timedelta(days=3))
+    manager = entry.runtime_data
+    fake = "AIza" + "x" * 35
+    created: list = []
+    with (
+        patch.object(manager, "media_source_id", return_value="media-source://tts/test"),
+        patch("custom_components.kol_shabbat.manager.async_get_media_source_audio",
+              AsyncMock(side_effect=Exception(f"400 API key not valid: {fake} url=https://g.example/v1?key={fake}&a=1"))),
+        patch("custom_components.kol_shabbat.manager.persistent_notification.async_create",
+              lambda hass, msg, title, nid: created.append(msg)),
+    ):
+        assert not await manager.async_prepare()
+    assert manager.audio_status == "error"
+    assert fake not in manager.audio_error and "key=***" in manager.audio_error
+    assert all(fake not in m for m in created)
+
+
 async def test_gemini_not_loaded_is_missing_voice(home, freezer):
     add_gemini(home)  # registered, but no TTS provider is loaded
     entry = await _setup(home, {}, freezer, FRIDAY_CANDLES - dt.timedelta(days=3))

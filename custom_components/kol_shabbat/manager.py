@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import io
 import logging
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -43,6 +44,12 @@ from .player import play_on_speakers, send_to_phones
 
 _LOGGER = logging.getLogger(__name__)
 NOTIFICATION_ID = f"{DOMAIN}_problem"
+_SECRET = re.compile(r"AIza[0-9A-Za-z_\-]{20,}|((?:key|token|api_key|access_token)=)[^&\s\"']+", re.IGNORECASE)
+
+
+def _redact(text: str) -> str:
+    """Hide API keys or tokens that an error message might carry (it is shown in the UI and the log)."""
+    return _SECRET.sub(lambda m: (m.group(1) or "") + "***", text)
 
 
 def _audio_seconds(extension: str, data: bytes) -> float:
@@ -216,7 +223,7 @@ class KolShabbatManager:
         try:
             media_id = self.media_source_id()
         except Exception as err:  # noqa: BLE001 - Gemini set up but not loaded
-            _LOGGER.warning("Google Gemini text-to-speech is not available: %s", err)
+            _LOGGER.warning("Google Gemini text-to-speech is not available: %s", _redact(str(err)))
             media_id = None
         if media_id is None:
             self.audio_status = "missing_voice"
@@ -227,11 +234,11 @@ class KolShabbatManager:
         try:
             extension, data = await async_get_media_source_audio(self.hass, media_id)
         except Exception as err:  # noqa: BLE001 - quota, network, key...
-            text = str(err)
+            text = _redact(str(err))
             quota = "429" in text or "RESOURCE_EXHAUSTED" in text or "quota" in text.lower()
             self.audio_status = "quota" if quota else "error"
             self.audio_error = text[:250]
-            _LOGGER.warning("Could not create the Kol Shabbat audio: %s", err)
+            _LOGGER.warning("Could not create the Kol Shabbat audio: %s", text)
             if retry and dt_util.now() < self.plan.announce_at - dt.timedelta(minutes=RETRY_MINUTES / 4):
                 self._timers.append(async_call_later(self.hass, RETRY_MINUTES * 60, self._timer_prepare))
             else:
