@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from homeassistant.components.media_player import MediaPlayerEntityFeature
 from homeassistant.const import CONF_ELEVATION, CONF_LATITUDE, CONF_LONGITUDE, CONF_TIME_ZONE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
@@ -22,6 +23,7 @@ from .const import (
     DEFAULT_LEAD,
     GEMINI_DOMAIN,
     JEWISH_CALENDAR_DOMAIN,
+    NO_AUDIO_FILE_PLATFORMS,
     NOT_SPEAKER_PLATFORMS,
 )
 from .engine import Settings
@@ -113,31 +115,58 @@ def _area_name(hass: HomeAssistant, entity: er.RegistryEntry) -> str:
     return f"{area_id} {area.name}" if area else area_id
 
 
-def speaker_candidates(hass: HomeAssistant) -> tuple[list[str], list[str]]:
-    """Return (all speakers, the ones to pre-select).
+def _is_homepod(hass: HomeAssistant, entity: er.RegistryEntry) -> bool:
+    """HomePods come through the Apple TV integration; real Apple TVs do not count."""
+    if not entity.device_id:
+        return False
+    device = dr.async_get(hass).async_get(entity.device_id)
+    return bool(device and "homepod" in f"{device.model or ''} {device.name or ''}".lower())
 
-    Speakers are media players that are not TVs or streaming remotes.
-    Bedrooms and kids' rooms are offered but not pre-selected.
+
+def _features(hass: HomeAssistant, entity: er.RegistryEntry) -> int | None:
+    """Supported features, or None when Home Assistant does not know yet."""
+    state = hass.states.get(entity.entity_id)
+    if state is not None and state.state not in ("unavailable", "unknown"):
+        value = state.attributes.get("supported_features")
+        if value is not None:
+            return int(value)
+    return int(entity.supported_features) if entity.supported_features else None
+
+
+def speaker_candidates(hass: HomeAssistant) -> tuple[list[str], list[str], list[str]]:
+    """Return (speakers, the ones to pre-select, players that cannot play audio files).
+
+    Speakers are media players that can play an audio file and are not TVs or
+    streaming boxes.  Bedrooms and kids' rooms are offered but not pre-selected.
+    Players such as Alexa (Echo) devices and amplifiers that cannot play a file
+    are returned separately, so the setup screen can say they are not supported.
     """
     registry = er.async_get(hass)
     speakers: list[str] = []
     preselect: list[str] = []
+    unsupported: list[str] = []
     for entity in registry.entities.values():
         if entity.domain != "media_player" or entity.disabled_by or entity.hidden_by:
             continue
-        if entity.platform in NOT_SPEAKER_PLATFORMS:
+        if entity.platform in NOT_SPEAKER_PLATFORMS and not (
+            entity.platform == "apple_tv" and _is_homepod(hass, entity)
+        ):
             continue
         state = hass.states.get(entity.entity_id)
         device_class = entity.device_class or entity.original_device_class
         if device_class == "tv" or (state and state.attributes.get("device_class") == "tv"):
             continue
+        features = _features(hass, entity)
+        if entity.platform in NO_AUDIO_FILE_PLATFORMS or (
+            features is not None and not features & MediaPlayerEntityFeature.PLAY_MEDIA
+        ):
+            unsupported.append(entity.entity_id)
+            continue
         speakers.append(entity.entity_id)
         area = _area_name(hass, entity).lower()
         if not any(word in area or word in entity.entity_id for word in BEDROOM_WORDS):
             preselect.append(entity.entity_id)
-    speakers.sort()
-    preselect.sort()
-    return speakers, preselect
+    return sorted(speakers), sorted(preselect), sorted(unsupported)
 
 
 def phone_services(hass: HomeAssistant) -> dict[str, str]:

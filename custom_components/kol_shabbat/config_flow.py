@@ -123,7 +123,7 @@ class _Steps:
 
     def _where_form(self, step_id: str, errors: dict[str, str] | None = None) -> ConfigFlowResult:
         opts = self._opts
-        speakers, preselect = speaker_candidates(self.hass)
+        speakers, preselect, unsupported = speaker_candidates(self.hass)
         phones = phone_services(self.hass)
         default_speakers = opts.get(CONF_SPEAKERS, preselect)
         default_phones = opts.get(CONF_PHONES, [] if speakers else list(phones))
@@ -150,8 +150,24 @@ class _Steps:
                 "found": str(len(speakers)),
                 "phones": str(len(phones)),
                 "left_out": self._left_out_text(speakers, preselect),
+                "not_supported": self._not_supported_text(unsupported),
             },
         )
+
+    def _not_supported_text(self, unsupported: list[str]) -> str:
+        """Name players that look like speakers but cannot play the announcement."""
+        if not unsupported:
+            return ""
+        names = []
+        for entity_id in unsupported:
+            state = self.hass.states.get(entity_id)
+            names.append(state.name if state else entity_id)
+        joined = ", ".join(names)
+        if _hebrew(self.hass):
+            return (f"לא נתמכים, כי הם לא יודעים לנגן קובץ קול (למשל רמקולי אלכסה ומגברים): {joined}. "
+                    "הטלפון יכול לקבל את הטקסט במקומם.")
+        return (f"Not supported, because they cannot play an audio file (for example Alexa speakers and "
+                f"amplifiers): {joined}. A phone notification can get the text instead.")
 
     def _left_out_text(self, speakers: list[str], preselect: list[str]) -> str:
         """Name the speakers that were found but not pre-selected."""

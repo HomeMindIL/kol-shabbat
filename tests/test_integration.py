@@ -312,3 +312,79 @@ async def test_gemini_not_loaded_is_missing_voice(home, freezer):
     manager = entry.runtime_data
     assert not await manager.async_prepare()
     assert manager.audio_status == "missing_voice"
+
+
+async def test_speaker_types(home):
+    """Sonos, Google Cast, HEOS and HomePod are offered; Alexa, amplifiers and Apple TV are not."""
+    from homeassistant.components.media_player import MediaPlayerEntityFeature as F  # noqa: PLC0415
+    from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
+
+    from custom_components.kol_shabbat.helpers import speaker_candidates  # noqa: PLC0415
+
+    reg = er.async_get(home)
+    devices = dr.async_get(home)
+    apple_entry = MockConfigEntry(domain="apple_tv")
+    apple_entry.add_to_hass(home)
+    play = int(F.PLAY_MEDIA | F.VOLUME_SET)
+
+    def player(platform, uid, name, features, state="idle", model=None):
+        device_id = None
+        if model:
+            device_id = devices.async_get_or_create(
+                config_entry_id=apple_entry.entry_id, identifiers={(platform, uid)}, model=model, name=name).id
+        ent = reg.async_get_or_create("media_player", platform, uid, suggested_object_id=uid, device_id=device_id)
+        attrs = {"friendly_name": name}
+        if features is not None:
+            attrs["supported_features"] = features
+        home.states.async_set(ent.entity_id, state, attrs)
+        return ent.entity_id
+
+    sonos = player("sonos", "kitchen", "Kitchen", play)
+    sonos_off = player("sonos", "patio", "Patio", None, state="unavailable")
+    cast = player("cast", "nest", "Nest Mini", play | int(F.MEDIA_ANNOUNCE))
+    heos = player("heos", "heos", "HEOS", play)
+    homepod = player("apple_tv", "homepod", "HomePod", play, model="HomePod mini")
+    apple_tv = player("apple_tv", "appletv", "Apple TV", play, model="Apple TV 4K")
+    denon = player("denonavr", "avr", "Denon AVR", int(F.VOLUME_SET | F.SELECT_SOURCE))
+    echo = player("alexa_media", "echo", "Echo Dot", play)
+
+    speakers, preselect, unsupported = speaker_candidates(home)
+    assert set(speakers) == {sonos, sonos_off, cast, heos, homepod}
+    assert set(unsupported) == {denon, echo}
+    assert apple_tv not in speakers + unsupported
+    assert set(preselect) == set(speakers)
+
+    # The setup screen names the unsupported ones.
+    add_gemini(home)
+    result = await home.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await home.config_entries.flow.async_configure(result["flow_id"], {
+        "lead_minutes": "60",
+        "advanced": {"candle_offset": 18, "havdalah_offset": 0, "diaspora": False, "voice": "sulafat"},
+    })
+    text = result["description_placeholders"]["not_supported"]
+    assert "Echo Dot" in text and "Denon AVR" in text and "Kitchen" not in text
+
+
+async def test_announce_mode_used_when_supported(home, freezer):
+    """Google Cast and other players with announce support duck the music instead of stopping it."""
+    from homeassistant.components.media_player import MediaPlayerEntityFeature as F  # noqa: PLC0415
+
+    home.states.async_set("media_player.nest", "playing", {
+        "volume_level": 0.5, "friendly_name": "Nest",
+        "supported_features": int(F.PLAY_MEDIA | F.VOLUME_SET | F.MEDIA_ANNOUNCE)})
+    entry = await _setup(home, {"speakers": ["media_player.nest"], "volume": 30}, freezer,
+                         FRIDAY_CANDLES - dt.timedelta(hours=5))
+    manager = entry.runtime_data
+    recorded = AsyncMock(return_value=True)
+    with (
+        patch.object(manager, "media_source_id", return_value="media-source://tts/test"),
+        patch("custom_components.kol_shabbat.manager.async_get_media_source_audio",
+              AsyncMock(return_value=("mp3", b"0" * 400000))),
+        patch("custom_components.kol_shabbat.player._call", recorded),
+        patch("custom_components.kol_shabbat.player.asyncio.sleep", AsyncMock()),
+    ):
+        await manager.async_announce(manual=True)
+    play = next(c.args[3] for c in recorded.call_args_list if c.args[2] == "play_media")
+    assert play["announce"] is True
+    restore = [c.args[3] for c in recorded.call_args_list if c.args[2] == "volume_set"][-1]
+    assert restore["volume_level"] == 0.5

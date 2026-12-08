@@ -52,6 +52,13 @@ NOT_SPEAKER_PLATFORMS = {
     "webostv",
     "xbox",
 }
+# Media players that show up as speakers but cannot play an audio file from
+# Home Assistant.  They are listed on the setup screen as "not supported".
+NO_AUDIO_FILE_PLATFORMS = {
+    "alexa_media",  # Alexa Media Player: Echo devices only speak text in Alexa's own voice
+    "alexa_devices",
+}
+
 BEDROOM_WORDS = ("bedroom", "שינה", "kids", "ילדים", "nursery")
 
 SIGNAL_UPDATE = f"{DOMAIN}_update"
