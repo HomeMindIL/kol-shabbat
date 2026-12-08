@@ -181,8 +181,8 @@ class _Steps:
             return ""
         joined = ", ".join(names)
         if _hebrew(self.hass):
-            return f"לא סומנו מראש, כי הם בחדרי שינה: {joined}. אפשר להוסיף אותם ברשימה."
-        return f"Not pre-selected because they are in bedrooms: {joined}. You can add them in the list."
+            return f"לא סומנו מראש (חדרי שינה וטלוויזיות): {joined}. אפשר להוסיף אותם ברשימה."
+        return f"Not pre-selected (bedrooms and TVs): {joined}. You can add them in the list."
 
     def _check_where(self, user_input: dict[str, Any]) -> dict[str, str]:
         if not user_input.get(CONF_SPEAKERS) and not user_input.get(CONF_PHONES):
