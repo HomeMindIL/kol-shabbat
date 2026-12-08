@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 from homeassistant.components.media_player import MediaPlayerEntityFeature
@@ -25,6 +26,7 @@ from .const import (
     JEWISH_CALENDAR_DOMAIN,
     NO_AUDIO_FILE_PLATFORMS,
     NOT_SPEAKER_PLATFORMS,
+    TV_WORDS,
 )
 from .engine import Settings
 
@@ -123,6 +125,16 @@ def _is_homepod(hass: HomeAssistant, entity: er.RegistryEntry) -> bool:
     return bool(device and "homepod" in f"{device.model or ''} {device.name or ''}".lower())
 
 
+def _looks_like_tv(hass: HomeAssistant, entity: er.RegistryEntry) -> bool:
+    """Google Cast TVs and dongles do not say they are TVs; judge by name and model."""
+    state = hass.states.get(entity.entity_id)
+    text = f"{entity.entity_id} {entity.original_name or ''} {state.name if state else ''}"
+    if entity.device_id and (device := dr.async_get(hass).async_get(entity.device_id)):
+        text += f" {device.name or ''} {device.model or ''}"
+    words = re.split(r"[^a-z0-9]+", text.lower())
+    return any(word in TV_WORDS for word in words)
+
+
 def _features(hass: HomeAssistant, entity: er.RegistryEntry) -> int | None:
     """Supported features, or None when Home Assistant does not know yet."""
     state = hass.states.get(entity.entity_id)
@@ -164,8 +176,11 @@ def speaker_candidates(hass: HomeAssistant) -> tuple[list[str], list[str], list[
             continue
         speakers.append(entity.entity_id)
         area = _area_name(hass, entity).lower()
-        if not any(word in area or word in entity.entity_id for word in BEDROOM_WORDS):
-            preselect.append(entity.entity_id)
+        if any(word in area or word in entity.entity_id for word in BEDROOM_WORDS):
+            continue
+        if entity.platform == "cast" and _looks_like_tv(hass, entity):
+            continue
+        preselect.append(entity.entity_id)
     return sorted(speakers), sorted(preselect), sorted(unsupported)
 
 

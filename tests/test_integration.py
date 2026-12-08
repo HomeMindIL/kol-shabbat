@@ -346,13 +346,14 @@ async def test_speaker_types(home):
     homepod = player("apple_tv", "homepod", "HomePod", play, model="HomePod mini")
     apple_tv = player("apple_tv", "appletv", "Apple TV", play, model="Apple TV 4K")
     denon = player("denonavr", "avr", "Denon AVR", int(F.VOLUME_SET | F.SELECT_SOURCE))
+    cast_tv = player("cast", "crystal", '50" Crystal UHD', play)
     echo = player("alexa_media", "echo", "Echo Dot", play)
 
     speakers, preselect, unsupported = speaker_candidates(home)
-    assert set(speakers) == {sonos, sonos_off, cast, heos, homepod}
+    assert set(speakers) == {sonos, sonos_off, cast, heos, homepod, cast_tv}
     assert set(unsupported) == {denon, echo}
     assert apple_tv not in speakers + unsupported
-    assert set(preselect) == set(speakers)
+    assert set(preselect) == set(speakers) - {cast_tv}  # a Cast TV is offered, not pre-selected
 
     # The setup screen names the unsupported ones.
     add_gemini(home)

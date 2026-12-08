@@ -59,6 +59,10 @@ NO_AUDIO_FILE_PLATFORMS = {
     "alexa_devices",
 }
 
+# Google Cast does not mark TVs as TVs.  Cast devices whose name or model
+# looks like a TV or a video dongle are offered but not pre-selected.
+TV_WORDS = ("tv", "uhd", "oled", "qled", "crystal", "bravia", "chromecast", "shield", "projector")
+
 BEDROOM_WORDS = ("bedroom", "שינה", "kids", "ילדים", "nursery")
 
 SIGNAL_UPDATE = f"{DOMAIN}_update"
