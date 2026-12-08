@@ -32,7 +32,6 @@ from .const import (
     DOMAIN,
     LEAD_CHOICES,
     VOLUME_EACH,
-    VOLUME_SAME,
 )
 from .helpers import (
     build_settings,
@@ -131,27 +130,18 @@ class _Steps:
         picker = selector.EntitySelectorConfig(domain="media_player", multiple=True)
         if speakers:
             picker["include_entities"] = sorted(set(speakers) | set(default_speakers))
-        schema = vol.Schema({
+        fields: dict[Any, Any] = {
             vol.Optional(CONF_SPEAKERS, default=default_speakers): selector.EntitySelector(picker),
-            vol.Optional(CONF_PHONES, default=[p for p in default_phones if p in phones]): selector.SelectSelector(
+        }
+        if phones:
+            fields[vol.Optional(CONF_PHONES, default=[p for p in default_phones if p in phones])] = selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[selector.SelectOptionDict(value=k, label=v) for k, v in phones.items()],
                     multiple=True,
                     mode=selector.SelectSelectorMode.LIST,
                 )
-            ),
-            vol.Required(CONF_VOLUME_MODE, default=opts.get(CONF_VOLUME_MODE, VOLUME_SAME)): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=[VOLUME_SAME, VOLUME_EACH],
-                    translation_key=CONF_VOLUME_MODE,
-                    mode=selector.SelectSelectorMode.LIST,
-                )
-            ),
-            vol.Required(CONF_VOLUME, default=int(opts.get(CONF_VOLUME, DEFAULT_VOLUME))): selector.NumberSelector(
-                selector.NumberSelectorConfig(min=5, max=100, step=5, unit_of_measurement="%",
-                                              mode=selector.NumberSelectorMode.SLIDER)
-            ),
-        })
+            )
+        schema = vol.Schema(fields)
         return self.async_show_form(  # type: ignore[attr-defined]
             step_id=step_id,
             data_schema=schema,
@@ -186,8 +176,7 @@ class _Steps:
     def _save_where(self, user_input: dict[str, Any]) -> None:
         self._opts[CONF_SPEAKERS] = list(user_input.get(CONF_SPEAKERS, []))
         self._opts[CONF_PHONES] = list(user_input.get(CONF_PHONES, []))
-        self._opts[CONF_VOLUME_MODE] = user_input[CONF_VOLUME_MODE]
-        self._opts[CONF_VOLUME] = int(user_input[CONF_VOLUME])
+        self._opts[CONF_VOLUME_MODE] = VOLUME_EACH  # one slider per speaker on the next screen
 
     def _volume_names(self) -> dict[str, str]:
         """Field label (speaker name) -> entity id."""
@@ -202,7 +191,7 @@ class _Steps:
 
     def _volumes_form(self, step_id: str) -> ConfigFlowResult:
         current = self._opts.get(CONF_VOLUMES) or {}
-        same = int(self._opts.get(CONF_VOLUME, DEFAULT_VOLUME))
+        same = int(self._opts.get(CONF_VOLUME, DEFAULT_VOLUME))  # older entries: the old shared value
         fields = {}
         for name, entity_id in self._volume_names().items():
             fields[vol.Required(name, default=int(current.get(entity_id, same)))] = selector.NumberSelector(
@@ -216,7 +205,7 @@ class _Steps:
         self._opts[CONF_VOLUMES] = {names[k]: int(v) for k, v in user_input.items() if k in names}
 
     def _needs_volumes(self) -> bool:
-        return self._opts.get(CONF_VOLUME_MODE) == VOLUME_EACH and bool(self._opts.get(CONF_SPEAKERS))
+        return bool(self._opts.get(CONF_SPEAKERS))
 
 
 class KolShabbatConfigFlow(_Steps, ConfigFlow, domain=DOMAIN):

@@ -59,10 +59,10 @@ async def test_full_flow_creates_entry(home):
     assert result["step_id"] == "where"
     # Nothing chosen -> error.
     bad = await home.config_entries.flow.async_configure(result["flow_id"], {
-        "speakers": [], "phones": [], "volume_mode": "same", "volume": 40})
+        "speakers": [], "phones": []})
     assert bad["errors"] == {"base": "nothing_selected"}
     result = await home.config_entries.flow.async_configure(result["flow_id"], {
-        "speakers": [], "phones": ["mobile_app_test_phone"], "volume_mode": "same", "volume": 40})
+        "speakers": [], "phones": ["mobile_app_test_phone"]})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     opts = result["options"]
     assert opts["lead_minutes"] == 30
@@ -118,9 +118,11 @@ async def test_options_flow(home):
         "lead_minutes": "90",
         "advanced": {"candle_offset": 18, "havdalah_offset": 0, "diaspora": False, "voice": "sulafat"},
     })
+    assert result["step_id"] == "where"
+    assert [str(k) for k in result["data_schema"].schema] == ["speakers"]  # no phone app -> no phone field
     result = await home.config_entries.options.async_configure(result["flow_id"], {
-        "speakers": ["media_player.x"], "phones": [], "volume_mode": "each", "volume": 40})
-    assert result["step_id"] == "volumes"
+        "speakers": ["media_player.x"]})
+    assert result["step_id"] == "volumes"  # speakers chosen -> one slider each, no "same/each" choice
     result = await home.config_entries.options.async_configure(result["flow_id"], {"media_player.x": 55})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["lead_minutes"] == 90

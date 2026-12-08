@@ -29,14 +29,12 @@
         "description": "Speakers found: {found} · Phones: {phones}. Speakers are pre-selected, except TVs and bedrooms. {left_out}\n\nEvery speaker goes back to what it was playing, at its previous volume.",
         "data": {
           "speakers": "Speakers",
-          "phones": "Phone notification (with the text)",
-          "volume_mode": "Volume",
-          "volume": "Volume for all speakers"
+          "phones": "Phone notification (with the text)"
         }
       },
       "volumes": {
-        "title": "Volume per speaker",
-        "description": "Choose a volume for each speaker."
+        "title": "Announcement volume",
+        "description": "Volume for each speaker. After the announcement every speaker goes back to its previous volume."
       }
     },
     "error": {
@@ -73,14 +71,12 @@
         "description": "Speakers found: {found} · Phones: {phones}. Speakers are pre-selected, except TVs and bedrooms. {left_out}\n\nEvery speaker goes back to what it was playing, at its previous volume.",
         "data": {
           "speakers": "Speakers",
-          "phones": "Phone notification (with the text)",
-          "volume_mode": "Volume",
-          "volume": "Volume for all speakers"
+          "phones": "Phone notification (with the text)"
         }
       },
       "volumes": {
-        "title": "Volume per speaker",
-        "description": "Choose a volume for each speaker."
+        "title": "Announcement volume",
+        "description": "Volume for each speaker. After the announcement every speaker goes back to its previous volume."
       }
     },
     "error": {
@@ -88,14 +84,7 @@
       "gemini_still_missing": "Google Gemini was still not found. Add it in Settings → Devices & services, then press Submit again."
     }
   },
-  "selector": {
-    "volume_mode": {
-      "options": {
-        "same": "Same volume for all",
-        "each": "Per speaker"
-      }
-    }
-  },
+  "selector": {},
   "entity": {
     "sensor": {
       "next_announcement": {
